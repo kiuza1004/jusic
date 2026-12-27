@@ -1,11 +1,14 @@
 # JUSIC PRO (국내 주식 다중 루트 정밀 분석 & 수익 최적화 웹앱)
 
-[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](./VERSION)
+[![Version](https://img.shields.io/badge/version-1.0.1-blue.svg)](./VERSION)
+[![Release](https://img.shields.io/badge/download-JusicPro.exe-success.svg)](https://github.com/kiuza1004/jusic/releases/latest/download/JusicPro.exe)
 [![License](https://img.shields.io/badge/cost-100%25%20Free-brightgreen.svg)](#)
 
 **JUSIC PRO**는 유료 API 키나 외부 유료 구독 없이 **100% 무료 공개 금융 데이터 루트**를 병렬로 통합하여, 국내 주식(코스피·코스닥)에 대한 가장 입체적이고 실전적인 분석과 매매 길잡이를 제공하는 로컬 웹 애플리케이션입니다.
 
-> 자세한 사용 방법과 지표 해석법은 **[📘 사용자 상세 설명서 (USER_MANUAL.md)](./USER_MANUAL.md)** 를 참고하세요.
+> - **[⬇️ Windows 실행 파일 바로 다운로드 (GitHub Releases)](https://github.com/kiuza1004/jusic/releases/latest/download/JusicPro.exe)**
+> - **[📦 전체 릴리즈 목록 보기](https://github.com/kiuza1004/jusic/releases)**
+> - **[📘 사용자 상세 설명서 (USER_MANUAL.md)](./USER_MANUAL.md)**
 
 ---
 
