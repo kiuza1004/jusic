@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ app_name }} v{{ app_version }} — {{ app_subtitle }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <script src="{{ url_for('static', filename='vendor/lightweight-charts.standalone.production.js') }}"></script>
+  <script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+</head>
+<body data-theme="dark">
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand" id="btnHome" title="시장 홈으로">
+        <span class="brand-badge">KRX</span>
+        <div>
+          <div class="brand-name">{{ app_name }} <span class="ver-tag">v{{ app_version }}</span></div>
+          <div class="brand-sub">국내 주식 다중 루트 정밀 분석</div>
+        </div>
+      </div>
+
+      <div class="search-wrap">
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input
+            type="text"
+            id="stockSearchInput"
+            placeholder="종목명 또는 6자리 코드 검색 (예: 삼성전자, 005930, SK하이닉스, 알테오젠)"
+            autocomplete="off"
+          />
+          <button id="btnSearchGo" class="btn-primary btn-sm">분석</button>
+        </div>
+        <div id="searchDropdown" class="search-dropdown hidden"></div>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="btnCompareModal" class="btn-ghost" title="여러 종목 나란히 비교">⚖️ 종목 비교</button>
+      <button id="btnManualModal" class="btn-ghost" title="초보자도 바로 쓰는 사용 설명서">📘 사용 설명서</button>
+      <button id="btnThemeToggle" class="btn-ghost" title="다크/라이트 테마 전환">🌓 테마</button>
+    </div>
+  </header>
+
+  <!-- Market Index Ticker Strip -->
+  <section class="market-strip" id="marketStrip">
+    <div class="strip-loading">시장 지수 불러오는 중...</div>
+  </section>
+
+  <!-- Main App Shell -->
+  <div class="app-shell">
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+      <div class="side-card">
+        <div class="side-head">
+          <h3>⭐ 내 관심종목</h3>
+          <button id="btnRefreshMarket" class="btn-mini" title="시장 데이터 새로고침">↻</button>
+        </div>
+        <div id="watchlistBox" class="side-list"></div>
+      </div>
+
+      <div class="side-card">
+        <div class="side-head">
+          <h3>🕘 최근 조회</h3>
+        </div>
+        <div id="recentBox" class="side-list"></div>
+      </div>
+
+      <div class="side-card">
+        <div class="side-head">
+          <h3>🔥 국내 시장 랭킹</h3>
+        </div>
+        <div class="rank-tabs" id="rankTabs">
+          <button class="rank-tab active" data-rank="kospi_cap">코스피 시총</button>
+          <button class="rank-tab" data-rank="kosdaq_cap">코스닥 시총</button>
+          <button class="rank-tab" data-rank="kospi_up">코스피 급등</button>
+          <button class="rank-tab" data-rank="kosdaq_up">코스닥 급등</button>
+          <button class="rank-tab" data-rank="kospi_quant">거래량 TOP</button>
+        </div>
+        <div id="rankingBox" class="side-list ranking-list"></div>
+      </div>
+    </aside>
+
+    <!-- Main Content Workspace -->
+    <main class="workspace">
+      <!-- Loading Overlay -->
+      <div id="loadingBanner" class="loading-banner hidden">
+        <div class="spinner"></div>
+        <div>
+          <strong id="loadingTitle">다중 루트 정밀 분석 중...</strong>
+          <div class="muted">네이버 금융 · 다음 금융 · KRX 공시 · 증권사 리서치 · Google 뉴스를 병렬 수집하고 있습니다.</div>
+        </div>
+      </div>
+
+      <!-- Error Banner -->
+      <div id="errorBanner" class="error-banner hidden"></div>
+
+      <!-- Stock Analysis Container -->
+      <div id="analysisView" class="hidden">
+        <!-- Hero Header -->
+        <section class="hero-card">
+          <div class="hero-top">
+            <div>
+              <div class="hero-badges">
+                <span id="badgeMarket" class="pill pill-market">코스피</span>
+                <span id="badgeSector" class="pill pill-sector">업종</span>
+                <span id="badgeStatus" class="pill pill-status">장마감</span>
+                <span id="badgeCode" class="code-mono">005930</span>
+              </div>
+              <h1 id="stockTitle" class="stock-title">삼성전자</h1>
+              <p id="stockDesc" class="stock-desc"></p>
+            </div>
+
+            <div class="hero-price-col">
+              <div class="hero-price-row">
+                <span id="heroPrice" class="hero-price">-</span>
+                <span class="unit">원</span>
+              </div>
+              <div id="heroChange" class="hero-change">-</div>
+              <div class="hero-btn-row">
+                <button id="btnWatchToggle" class="btn-outline btn-sm">☆ 관심종목 추가</button>
+                <button id="btnRefreshStock" class="btn-outline btn-sm">↻ 실시간 갱신</button>
+                <button id="btnAddCompare" class="btn-outline btn-sm">+ 비교 담기</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-metrics-grid" id="heroMetricsGrid"></div>
+
+          <!-- 52W Gauge & Data Provenance -->
+          <div class="hero-footer">
+            <div class="range-52w">
+              <div class="range-labels">
+                <span>52주 최저 <strong id="w52Low">-</strong></span>
+                <span id="w52PosText">현재 위치</span>
+                <span>52주 최고 <strong id="w52High">-</strong></span>
+              </div>
+              <div class="range-bar">
+                <div id="w52Fill" class="range-fill"></div>
+                <div id="w52Dot" class="range-dot"></div>
+              </div>
+            </div>
+
+            <div class="route-badges" id="routeBadges"></div>
+          </div>
+        </section>
+
+        <!-- 5-Pillar Investment Scoreboard -->
+        <section class="score-overview-grid">
+          <div class="card score-main-card">
+            <div class="card-head">
+              <h3>🎯 종합 투자 매력도 점수</h3>
+              <span id="fetchedAtLabel" class="muted-sm"></span>
+            </div>
+            <div class="score-hero">
+              <div class="grade-ring" id="gradeRing">
+                <div id="gradeLetter" class="grade-letter">A</div>
+                <div id="totalScoreNum" class="score-num">0점</div>
+              </div>
+              <div class="score-stance-wrap">
+                <div id="stanceBadge" class="stance-badge">-</div>
+                <div id="pillarBars" class="pillar-bars"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>🕸️ 5대 핵심 축 밸런스</h3>
+            </div>
+            <div class="radar-wrap">
+              <canvas id="radarChart"></canvas>
+            </div>
+          </div>
+
+          <div class="card bull-bear-card">
+            <div class="card-head">
+              <h3>⚖️ 핵심 상승 촉매 vs 리스크</h3>
+            </div>
+            <div class="bb-section">
+              <div class="bb-title bull">▲ 긍정 모멘텀 · 상승 포인트</div>
+              <ul id="bullList" class="factor-list"></ul>
+            </div>
+            <div class="bb-section">
+              <div class="bb-title bear">▼ 주의 요인 · 리스크 포인트</div>
+              <ul id="riskList" class="factor-list"></ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- Navigation Tabs -->
+        <nav class="main-tabs" id="mainTabs">
+          <button class="main-tab active" data-tab="tabStrategy">🧭 수익 극대화 전략 · 계산기</button>
+          <button class="main-tab" data-tab="tabCharts">📈 차트 · 기술적 정밀분석</button>
+          <button class="main-tab" data-tab="tabFundamentals">📊 재무 · 밸류 · 경쟁사</button>
+          <button class="main-tab" data-tab="tabSupplyNews">🌊 수급(외인/기관) · 뉴스 · 공시</button>
+          <button class="main-tab" data-tab="tabBacktest">🧪 전략 백테스트 검증</button>
+        </nav>
+
+        <!-- TAB 1: Strategy & Calculator -->
+        <section id="tabStrategy" class="tab-panel active">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <h3>💰 가격 시나리오 & 손익비(R:R) 로드맵</h3>
+                <span class="muted-sm">ATR(14) 변동성 · 지지/저항 · 컨센서스 기반</span>
+              </div>
+              <div id="pricePlanGrid" class="price-plan-grid"></div>
+              <div class="rr-bar-box" id="rrBox"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h3>🧮 내 투자금 분할매수 · 리스크 계산기</h3>
+              </div>
+              <div class="calc-form">
+                <div class="form-field">
+                  <label for="calcCapital">총 투자 예정금 (원)</label>
+                  <input type="number" id="calcCapital" value="10000000" step="500000" min="100000" />
+                </div>
+                <div class="form-field">
+                  <label for="calcRiskPct">1회 매매 최대 손실 허용 (%)</label>
+                  <input type="number" id="calcRiskPct" value="2.0" step="0.5" min="0.5" max="20" />
+                </div>
+                <div class="form-field">
+                  <label for="calcEntryMode">진입 기준 가격</label>
+                  <select id="calcEntryMode">
+                    <option value="entry_1">1차 분할매수 권장가</option>
+                    <option value="current">현재가 즉시 진입</option>
+                    <option value="entry_2">2차 눌림목 권장가</option>
+                  </select>
+                </div>
+              </div>
+              <div id="calcOutput" class="calc-output"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <h3>♟️ 투자 성향별 맞춤 실전 가이드</h3>
+              </div>
+              <div id="styleStrategies" class="style-strategies"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h3>📝 내 종목 분석 메모 (자동 저장)</h3>
+                <button id="btnSaveMemo" class="btn-primary btn-sm">메모 저장</button>
+              </div>
+              <textarea id="stockMemoInput" class="memo-area" placeholder="매수 근거, 실적 일정, 목표가 및 손절 원칙을 기록해 두세요."></textarea>
+              <div id="memoStatus" class="muted-sm"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: Charts & Technicals -->
+        <section id="tabCharts" class="tab-panel">
+          <div class="card">
+            <div class="card-head chart-toolbar">
+              <div>
+                <h3>📈 일봉 캔들 · 이동평균선 · 볼린저밴드</h3>
+                <span class="muted-sm" id="techAlignmentLabel"></span>
+              </div>
+              <div class="chart-toggles">
+                <label><input type="checkbox" id="chkMA" checked /> 이평선(5/20/60/120)</label>
+                <label><input type="checkbox" id="chkBB" checked /> 볼린저밴드(20,2)</label>
+                <div class="range-btns">
+                  <button class="btn-mini range-btn" data-bars="60">3개월</button>
+                  <button class="btn-mini range-btn active" data-bars="130">6개월</button>
+                  <button class="btn-mini range-btn" data-bars="260">1년+</button>
+                </div>
+              </div>
+            </div>
+            <div id="candleChartBox" class="candle-chart"></div>
+            <div class="subcharts-grid">
+              <div class="subchart-box">
+                <div class="subchart-title">RSI (14) — 과매도(30) / 과매수(70)</div>
+                <canvas id="rsiChart"></canvas>
+              </div>
+              <div class="subchart-box">
+                <div class="subchart-title">MACD (12, 26, 9) — 추세 모멘텀</div>
+                <canvas id="macdChart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <div class="card">
+              <div class="card-head"><h3>🚦 자동 포착 기술적 시그널</h3></div>
+              <div id="techSignalsList" class="signal-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><h3>🧱 주요 지지선 · 저항선 · 지표</h3></div>
+              <div id="techLevelsBox"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><h3>📊 120일 가격대별 매물대 (VP)</h3></div>
+              <div id="volumeProfileBox" class="vp-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: Fundamentals, Consensus & Peers -->
+        <section id="tabFundamentals" class="tab-panel">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><h3>💎 밸류에이션 · 수익성 핵심 지표</h3></div>
+              <div id="valuationCards" class="val-grid"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><h3>🎯 증권사 컨센서스 & 최신 리포트</h3></div>
+              <div id="consensusSummary" class="consensus-summary"></div>
+              <div id="researchList" class="research-list"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>📑 재무제표 추이 (매출 · 영업이익 · ROE · 추정치 포함)</h3>
+              <div class="fin-tabs">
+                <button class="btn-mini fin-tab active" data-fin="annual">연간 실적</button>
+                <button class="btn-mini fin-tab" data-fin="quarter">분기 실적</button>
+              </div>
+            </div>
+            <div class="fin-chart-wrap">
+              <canvas id="finChart"></canvas>
+            </div>
+            <div class="table-scroll" id="finTableWrap"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h3>🏢 동일업종 주요 경쟁사 비교 (클릭 시 즉시 분석 이동)</h3></div>
+            <div class="table-scroll" id="peersTableWrap"></div>
+          </div>
+        </section>
+
+        <!-- TAB 4: Supply, News & Disclosures -->
+        <section id="tabSupplyNews" class="tab-panel">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><h3>🌊 외국인 · 기관 · 개인 수급 요약</h3></div>
+              <div id="supplyCards" class="supply-grid"></div>
+              <div class="supply-chart-wrap">
+                <canvas id="supplyChart"></canvas>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><h3>📢 KRX / DART 주요 공시</h3></div>
+              <div id="disclosureList" class="feed-list"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>📰 다중 루트 뉴스 & 감성 분석 (네이버 금융 + Google 뉴스)</h3>
+              <div id="newsSentimentBadges" class="news-sent-badges"></div>
+            </div>
+            <div id="newsList" class="news-grid"></div>
+          </div>
+        </section>
+
+        <!-- TAB 5: Backtesting -->
+        <section id="tabBacktest" class="tab-panel">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>🧪 과거 데이터 기반 매매 전략 백테스트 검증</h3>
+                <span id="btPeriodLabel" class="muted-sm"></span>
+              </div>
+              <div id="btBestBadge" class="pill pill-market"></div>
+            </div>
+            <p class="bt-note">
+              실제 국내 주식 거래 수수료 및 거래세(매수·매도 각 0.15% 가정)를 반영해 1,000만원 기준 동일 기간 단순 보유(Buy &amp; Hold) 대비 수익률, 승률, 최대 낙폭(MDD)을 비교합니다.
+            </p>
+            <div class="bt-chart-wrap">
+              <canvas id="btChart"></canvas>
+            </div>
+            <div class="table-scroll" id="btTableWrap"></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Disclaimer Footer -->
+  <footer class="app-footer">
+    <span>{{ app_name }} v{{ app_version }} · 모든 데이터는 무료 공개 금융 API(네이버 금융·다음 금융·KRX 공시·Google 뉴스)를 통해 수집됩니다.</span>
+    <span>⚠️ 본 분석은 투자 판단 참고용 길잡이이며, 최종 매매 결정과 책임은 투자자 본인에게 있습니다.</span>
+  </footer>
+
+  <!-- Stock Comparison Modal -->
+  <div id="compareModal" class="modal hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <h3>⚖️ 다중 종목 핵심 지표 비교 (최대 4종목)</h3>
+        <button class="modal-close" data-close="compareModal">✕</button>
+      </div>
+      <div class="compare-controls">
+        <input type="text" id="compareCodesInput" placeholder="비교할 종목코드 쉼표 구분 입력 (예: 005930,000660,035420,196170)" />
+        <button id="btnRunCompare" class="btn-primary btn-sm">비교 분석 실행</button>
+        <button id="btnLoadWatchCompare" class="btn-outline btn-sm">내 관심종목 불러오기</button>
+      </div>
+      <div id="compareResultBox" class="table-scroll"></div>
+    </div>
+  </div>
+
+  <!-- User Manual Modal -->
+  <div id="manualModal" class="modal hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <h3>📘 {{ app_name }} 사용 설명서 & 투자 지표 해독 가이드</h3>
+        <button class="modal-close" data-close="manualModal">✕</button>
+      </div>
+      <div class="manual-body">
+        <div class="manual-block">
+          <h4>1. 빠른 종목 검색 & 다중 루트 분석 흐름</h4>
+          <p>상단 검색창에 <strong>한글 종목명</strong>(예: 삼성전자, 에코프로, 하이닉스) 또는 <strong>6자리 종목코드</strong>(예: 005930)를 입력하면 7개 이상의 공개 정보 루트(네이버 시세·재무·컨센서스·리서치·공시, 다음 금융 업종·60일 수급, 네이버/구글 뉴스)에서 데이터를 병렬 수집해 1~2초 내로 통합 분석합니다.</p>
+        </div>
+        <div class="manual-block">
+          <h4>2. 종합 투자 매력도 점수 (100점 만점) 해석법</h4>
+          <ul>
+            <li><strong>S등급 (82점+) / A등급 (70점+)</strong>: 재무·수급·기술적 추세·컨센서스가 고르게 우수한 구간입니다. 눌림목 분할 매수 전략이 유효합니다.</li>
+            <li><strong>B등급 (56~69점)</strong>: 일부 강점과 약점이 혼재된 구간입니다. 지지선 확인 후 선별 접근하세요.</li>
+            <li><strong>C/D등급 (55점 이하)</strong>: 역배열·수급 이탈·실적 둔화·고평가 중 복수 리스크가 존재하므로 추세 전환 전까지 보수적으로 관망하세요.</li>
+          </ul>
+        </div>
+        <div class="manual-block">
+          <h4>3. 수익 극대화를 위한 4단계 실전 활용법</h4>
+          <ol>
+            <li><strong>상승 촉매 &amp; 리스크 확인</strong>: 공시 태그(자사주·수주 호재 vs 유증·전환사채 주의)와 외인·기관 5일/20일 쌍끌이 수급 여부를 먼저 점검합니다.</li>
+            <li><strong>가격 로드맵 &amp; 손익비(R:R) 준수</strong>: 1차·2차 분할매수가와 손절선(ATR 기반), 목표가를 확인하고 <strong>손익비 1.5~2.0 이상</strong>인 타점에서만 진입하세요.</li>
+            <li><strong>분할매수 계산기 활용</strong>: 총 투자금과 1회 최대 허용 손실률(권장 1~2%)을 입력해 적정 매수 수량을 산출합니다.</li>
+            <li><strong>백테스트 탭 검증</strong>: 해당 종목이 과거에 '추세추종'에 잘 맞았는지 'RSI 과매도 반등'에 잘 맞았는지 확인 후 진입 전략을 선택하세요.</li>
+          </ol>
+        </div>
+        <div class="manual-block">
+          <h4>4. 주요 지표 빠른 사전</h4>
+          <ul>
+            <li><strong>PER / 추정 PER</strong>: 주가수익비율. 추정 PER이 현재 PER보다 낮다면 향후 실적 개선이 기대된다는 뜻입니다.</li>
+            <li><strong>PBR &amp; ROE</strong>: PBR이 1배 전후로 낮고 ROE가 10~15% 이상이면 자산 대비 수익성이 뛰어난 저평가 우량주 후보입니다.</li>
+            <li><strong>RSI(14)</strong>: 30 이하 과매도(반등 후보), 50~68 건전한 상승 탄력, 70 이상 단기 과열(추격 매수 주의).</li>
+            <li><strong>ATR(14)</strong>: 최근 14일 평균 일일 변동폭으로, 흔들림에 당하지 않는 과학적 손절폭 산출에 쓰입니다.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+# Python & Build Artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+build/
+dist/
+*.exe
+.pytest_cache/
+
+# Local User Runtime Data
+data/
+*.log
+
+# OS & Editor Temp Files
+.DS_Store
+Thumbs.db
+*.tmp
+
+# Local Agent Workspace Config
+.agents/
+
