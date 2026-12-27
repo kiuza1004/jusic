@@ -2,6 +2,7 @@
 
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 
@@ -13,14 +14,27 @@ def get_base_dir() -> Path:
 
 
 def get_data_dir() -> Path:
-    """Return writable user data directory."""
+    """Return writable user data directory with safe fallbacks."""
+    candidates = []
     if getattr(sys, "frozen", False):
         local_app_data = os.environ.get("LOCALAPPDATA") or str(Path.home())
-        target = Path(local_app_data) / "JusicPro" / "data"
+        candidates.append(Path(local_app_data) / "JusicPro" / "data")
+        candidates.append(Path(sys.executable).resolve().parent / "data")
+        candidates.append(Path(tempfile.gettempdir()) / "JusicPro" / "data")
     else:
-        target = Path(__file__).resolve().parent / "data"
-    target.mkdir(parents=True, exist_ok=True)
-    return target
+        candidates.append(Path(__file__).resolve().parent / "data")
+        candidates.append(Path(tempfile.gettempdir()) / "JusicPro" / "data")
+
+    for target in candidates:
+        try:
+            target.mkdir(parents=True, exist_ok=True)
+            probe = target / ".write_check"
+            probe.write_text("ok", encoding="utf-8")
+            probe.unlink(missing_ok=True)
+            return target
+        except OSError:
+            continue
+    return candidates[-1]
 
 
 def get_version() -> str:

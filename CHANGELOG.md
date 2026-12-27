@@ -2,6 +2,12 @@
 
 이 프로젝트는 [Semantic Versioning](https://semver.org/lang/ko/) 규칙(`MAJOR.MINOR.PATCH`)을 따릅니다.
 
+## [1.0.1] - 2026-12-28
+
+### 수정됨 (Fixed)
+- `jusic.spec`: PyInstaller 빌드 시 `numpy` 및 `pandas`의 전체 하위 모듈·동적 라이브러리 누락(`numpy._core._exceptions`)을 방지하도록 `collect_submodules` / `collect_dynamic_libs` 반영
+- `config.py`: 실행 파일(`JusicPro.exe`) 구동 시 데이터 저장 경로(`get_data_dir`) 접근 불가 환경 대비 다단계 쓰기 가능 경로 폴백 추가
+
 ## [1.0.0] - 2026-12-28
 
 ### 추가됨 (Added)
