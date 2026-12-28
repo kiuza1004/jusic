@@ -100,6 +100,14 @@ class TestJusicEngines(unittest.TestCase):
         r2 = client.get("/")
         self.assertEqual(r2.status_code, 200)
 
+    def test_vercel_entrypoint_import(self) -> None:
+        from api.index import app as vercel_app
+
+        client = vercel_app.test_client()
+        r = client.get("/api/health")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.get_json()["status"], "ok")
+
 
 if __name__ == "__main__":
     unittest.main()

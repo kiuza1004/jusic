@@ -1,0 +1,15 @@
+# Exclude desktop build & local dev files from Vercel serverless deployment
+.agents/
+.git/
+.github/
+__pycache__/
+*.py[cod]
+build/
+dist/
+*.exe
+*.spec
+*.bat
+data/
+tests/
+*.log
+*.tmp

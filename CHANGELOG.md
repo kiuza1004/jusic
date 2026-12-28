@@ -2,6 +2,16 @@
 
 이 프로젝트는 [Semantic Versioning](https://semver.org/lang/ko/) 규칙(`MAJOR.MINOR.PATCH`)을 따릅니다.
 
+## [1.1.0] - 2026-12-28
+
+### 추가됨 (Added)
+- **PC 없이 모바일 접속용 Vercel Hobby 무료 배포 구성**
+  - `api/index.py`, `vercel.json`(서울 리전 `icn1`, 최대 60초, Flask 라우팅), `.vercelignore` 추가
+  - 클라우드 Linux 빌드 최적화: 런타임 전용 `requirements.txt`와 실행파일 빌드용 `requirements-build.txt` 분리
+- **모바일 브라우저 영구 저장 및 반응형 UI 강화**
+  - `static/js/app.js`: 관심종목·최근조회·종목 메모를 브라우저 `localStorage`에 영구 동기화(서버리스 콜드스타트 시에도 유지)
+  - `static/css/style.css`, `templates/index.html`: 스마트폰 세로 화면 최적화(상단 검색바 2단 정렬, 가로 스크롤 분석 탭, 터치 친화 레이아웃)
+
 ## [1.0.1] - 2026-12-28
 
 ### 수정됨 (Fixed)

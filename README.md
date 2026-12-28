@@ -1,7 +1,8 @@
 # JUSIC PRO (국내 주식 다중 루트 정밀 분석 & 수익 최적화 웹앱)
 
-[![Version](https://img.shields.io/badge/version-1.0.1-blue.svg)](./VERSION)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](./VERSION)
 [![Release](https://img.shields.io/badge/download-JusicPro.exe-success.svg)](https://github.com/kiuza1004/jusic/releases/latest/download/JusicPro.exe)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/kiuza1004/jusic)
 [![License](https://img.shields.io/badge/cost-100%25%20Free-brightgreen.svg)](#)
 
 **JUSIC PRO**는 유료 API 키나 외부 유료 구독 없이 **100% 무료 공개 금융 데이터 루트**를 병렬로 통합하여, 국내 주식(코스피·코스닥)에 대한 가장 입체적이고 실전적인 분석과 매매 길잡이를 제공하는 로컬 웹 애플리케이션입니다.
@@ -47,9 +48,16 @@ python app.py --headless --port 5050
 
 ### 3) Windows 실행 파일(`.exe`) 직접 빌드하기
 ```bash
+pip install -r requirements-build.txt
 build_exe.bat
 ```
 빌드가 완료되면 `dist\JusicPro.exe` 파일이 생성됩니다.
+
+### 4) PC 없이 모바일로 실행하기 (Vercel 무료 Hobby 배포, 비용 0원)
+1. [Vercel](https://vercel.com)에 GitHub 계정(`kiuza1004`)으로 로그인합니다. (신용카드 등록 불필요)
+2. **Add New → Project**에서 `kiuza1004/jusic` 저장소를 **Import** 후 **Deploy**를 클릭합니다.
+   - `vercel.json`에 의해 서울 리전(`icn1`) Python 서버리스로 자동 빌드됩니다.
+3. 배포 완료 후 발급된 `https://...vercel.app` 주소를 스마트폰 브라우저로 열고 **'홈 화면에 추가'**를 누르면 PC 없이 언제든 앱처럼 사용할 수 있습니다.
 
 ---
 
@@ -57,11 +65,16 @@ build_exe.bat
 
 ```text
 jusic/
+├── api/index.py            # Vercel Python 서버리스 진입점
+├── vercel.json             # Vercel 서울(icn1) 리전 및 라우팅 설정
+├── .vercelignore           # 클라우드 배포 시 로컬/빌드 파일 제외
 ├── VERSION                 # 현재 앱 버전 (Semantic Versioning)
 ├── CHANGELOG.md            # 버전별 변경 이력
 ├── USER_MANUAL.md          # 초보자~실전 투자자용 상세 사용 설명서
 ├── app.py                  # Flask 웹 서버 & 데스크톱 런처 진입점
 ├── config.py               # 경로, 캐시 TTL, 스코어 가중치 설정
+├── requirements.txt        # 웹앱 런타임 의존성 (Vercel용)
+├── requirements-build.txt  # Windows .exe 빌드 포함 의존성
 ├── jusic.spec              # PyInstaller 단일 실행파일 빌드 명세
 ├── build_exe.bat           # Windows 실행파일(.exe) 빌드 스크립트
 ├── core/

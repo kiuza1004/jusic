@@ -9,6 +9,7 @@ const state = {
   chartBars: 130,
   watchlist: [],
   recent: [],
+  memos: {},
   compareCodes: ["005930", "000660", "035420", "196170"],
   charts: {
     candle: null,
@@ -123,11 +124,44 @@ function renderRankings() {
     .join("");
 }
 
+const LS_KEYS = {
+  watchlist: "jusic_watchlist_v1",
+  recent: "jusic_recent_v1",
+  memos: "jusic_memos_v1",
+};
+
+function readLocalJson(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw !== null ? JSON.parse(raw) : fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
+
+function writeLocalJson(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (_) {}
+}
+
 async function loadUserState() {
+  const hasLocal = localStorage.getItem(LS_KEYS.watchlist) !== null;
+  if (hasLocal) {
+    state.watchlist = readLocalJson(LS_KEYS.watchlist, []);
+    state.recent = readLocalJson(LS_KEYS.recent, []);
+    state.memos = readLocalJson(LS_KEYS.memos, {});
+    renderSidebarLists();
+    return;
+  }
   try {
     const res = await apiJson("/api/state");
     state.watchlist = res.data.watchlist || [];
     state.recent = res.data.recent || [];
+    state.memos = res.data.memos || {};
+    writeLocalJson(LS_KEYS.watchlist, state.watchlist);
+    writeLocalJson(LS_KEYS.recent, state.recent);
+    writeLocalJson(LS_KEYS.memos, state.memos);
     renderSidebarLists();
   } catch (_) {}
 }
@@ -283,9 +317,18 @@ async function loadStock(code, refresh = false) {
 
   try {
     const res = await apiJson(`/api/stock/${encodeURIComponent(code)}?refresh=${refresh ? 1 : 0}`);
-    state.currentData = res.data;
-    state.recent = (res.data.user && res.data.user.recent) || state.recent;
-    renderStockAnalysis(res.data);
+    const d = res.data;
+    const recentFiltered = state.recent.filter((item) => item.code !== d.code);
+    state.recent = [{ code: d.code, name: d.name, market: d.market }, ...recentFiltered].slice(0, 12);
+    writeLocalJson(LS_KEYS.recent, state.recent);
+
+    d.user = d.user || {};
+    d.user.in_watchlist = state.watchlist.some((item) => item.code === d.code);
+    d.user.memo = state.memos[d.code] !== undefined ? state.memos[d.code] : (d.user.memo || "");
+    d.user.recent = state.recent;
+
+    state.currentData = d;
+    renderStockAnalysis(d);
     renderSidebarLists();
     renderRankings();
     $("analysisView").classList.remove("hidden");
@@ -1135,27 +1178,45 @@ function bindEvents() {
   $("btnWatchToggle").addEventListener("click", async () => {
     if (!state.currentData) return;
     const d = state.currentData;
-    const res = await apiJson("/api/watchlist/toggle", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: d.code, name: d.name, market: d.market }),
-    });
-    state.watchlist = res.data.watchlist || [];
-    d.user.in_watchlist = res.data.added;
+    const exists = state.watchlist.some((item) => item.code === d.code);
+    if (exists) {
+      state.watchlist = state.watchlist.filter((item) => item.code !== d.code);
+      d.user.in_watchlist = false;
+    } else {
+      state.watchlist = [{ code: d.code, name: d.name, market: d.market }, ...state.watchlist];
+      d.user.in_watchlist = true;
+    }
+    writeLocalJson(LS_KEYS.watchlist, state.watchlist);
     renderHero(d);
     renderSidebarLists();
+    try {
+      await apiJson("/api/watchlist/toggle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: d.code, name: d.name, market: d.market }),
+      });
+    } catch (_) {}
   });
 
   $("btnSaveMemo").addEventListener("click", async () => {
     if (!state.currentData) return;
     const memo = $("stockMemoInput").value;
-    await apiJson("/api/memo", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: state.currentData.code, memo }),
-    });
+    const code = state.currentData.code;
+    if (memo.trim()) {
+      state.memos[code] = memo.trim();
+    } else {
+      delete state.memos[code];
+    }
+    writeLocalJson(LS_KEYS.memos, state.memos);
     state.currentData.user.memo = memo;
-    $("memoStatus").textContent = "로컬 저장소에 메모가 저장되었습니다.";
+    $("memoStatus").textContent = "브라우저 저장소에 메모가 저장되었습니다.";
+    try {
+      await apiJson("/api/memo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, memo }),
+      });
+    } catch (_) {}
   });
 
   $("btnAddCompare").addEventListener("click", () => {
