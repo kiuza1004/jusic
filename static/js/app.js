@@ -10,6 +10,8 @@ const state = {
   watchlist: [],
   recent: [],
   memos: {},
+  apiBase: "",
+  staticSearchIndex: null,
   compareCodes: ["005930", "000660", "035420", "196170"],
   charts: {
     candle: null,
@@ -67,10 +69,39 @@ function destroyChart(key) {
   }
 }
 
+function isSnapshotMode() {
+  return Boolean(window.JUSIC_STATIC_MODE && !state.apiBase);
+}
+
+function apiUrl(path) {
+  return `${state.apiBase}${path}`;
+}
+
+function updateConnectionUi() {
+  const banner = $("pagesModeBanner");
+  const statusEl = $("apiModeStatus");
+  if (banner) {
+    banner.classList.toggle("hidden", !isSnapshotMode());
+  }
+  if (statusEl) {
+    if (state.apiBase) {
+      statusEl.textContent = `실시간 API 서버 연결됨: ${state.apiBase}`;
+    } else if (window.JUSIC_STATIC_MODE) {
+      statusEl.textContent = "GitHub Pages 정적 스냅샷 모드 (주요 대표주·시장 랭킹 즉시 분석)";
+    } else {
+      statusEl.textContent = "자체 서버 직접 실행 모드 (실시간 전 종목 분석)";
+    }
+  }
+  if ($("apiBaseInput")) {
+    $("apiBaseInput").value = state.apiBase || "";
+  }
+}
+
 /* ---------- Market & Sidebar ---------- */
 async function loadMarket(refresh = false) {
   try {
-    const res = await apiJson(`/api/market?refresh=${refresh ? 1 : 0}`);
+    const url = isSnapshotMode() ? "./static_data/market.json" : apiUrl(`/api/market?refresh=${refresh ? 1 : 0}`);
+    const res = await apiJson(url);
     state.marketData = res.data;
     renderMarketStrip(res.data.indices || []);
     renderRankings();
@@ -128,7 +159,15 @@ const LS_KEYS = {
   watchlist: "jusic_watchlist_v1",
   recent: "jusic_recent_v1",
   memos: "jusic_memos_v1",
+  apiBase: "jusic_api_base_v1",
 };
+
+const DEFAULT_SNAPSHOT_WATCHLIST = [
+  { code: "005930", name: "삼성전자", market: "코스피" },
+  { code: "000660", name: "SK하이닉스", market: "코스피" },
+  { code: "035420", name: "NAVER", market: "코스피" },
+  { code: "196170", name: "알테오젠", market: "코스닥" },
+];
 
 function readLocalJson(key, fallback) {
   try {
@@ -154,8 +193,16 @@ async function loadUserState() {
     renderSidebarLists();
     return;
   }
+  if (isSnapshotMode()) {
+    state.watchlist = [...DEFAULT_SNAPSHOT_WATCHLIST];
+    state.recent = [];
+    state.memos = {};
+    writeLocalJson(LS_KEYS.watchlist, state.watchlist);
+    renderSidebarLists();
+    return;
+  }
   try {
-    const res = await apiJson("/api/state");
+    const res = await apiJson(apiUrl("/api/state"));
     state.watchlist = res.data.watchlist || [];
     state.recent = res.data.recent || [];
     state.memos = res.data.memos || {};
@@ -163,7 +210,10 @@ async function loadUserState() {
     writeLocalJson(LS_KEYS.recent, state.recent);
     writeLocalJson(LS_KEYS.memos, state.memos);
     renderSidebarLists();
-  } catch (_) {}
+  } catch (_) {
+    state.watchlist = [...DEFAULT_SNAPSHOT_WATCHLIST];
+    renderSidebarLists();
+  }
 }
 
 function renderSidebarLists() {
@@ -193,6 +243,26 @@ function renderSidebarLists() {
   renderList("recentBox", state.recent, "조회 이력이 없습니다.");
 }
 
+async function searchStocks(q) {
+  if (!isSnapshotMode()) {
+    const res = await apiJson(apiUrl(`/api/search?q=${encodeURIComponent(q)}`));
+    return res.items || [];
+  }
+  if (!state.staticSearchIndex) {
+    try {
+      state.staticSearchIndex = await apiJson("./static_data/search.json");
+    } catch (_) {
+      state.staticSearchIndex = { items: DEFAULT_SNAPSHOT_WATCHLIST.map((x) => ({ ...x, has_snapshot: true })) };
+    }
+  }
+  const low = q.toLowerCase();
+  const matched = (state.staticSearchIndex.items || []).filter(
+    (it) => (it.name || "").toLowerCase().includes(low) || (it.code || "").toLowerCase().includes(low)
+  );
+  matched.sort((a, b) => Number(Boolean(b.has_snapshot)) - Number(Boolean(a.has_snapshot)));
+  return matched.slice(0, 12);
+}
+
 /* ---------- Autocomplete Search ---------- */
 function setupSearch() {
   const input = $("stockSearchInput");
@@ -207,8 +277,8 @@ function setupSearch() {
     }
     state.searchTimer = setTimeout(async () => {
       try {
-        const res = await apiJson(`/api/search?q=${encodeURIComponent(q)}`);
-        renderSearchDropdown(res.items || []);
+        const items = await searchStocks(q);
+        renderSearchDropdown(items);
       } catch (_) {
         dropdown.classList.add("hidden");
       }
@@ -258,15 +328,21 @@ function renderSearchDropdown(items) {
   }
   dropdown.innerHTML = items
     .map(
-      (item) => `
+      (item) => {
+        const badge =
+          isSnapshotMode() && item.has_snapshot === false
+            ? `<span class="pill pill-status">API필요</span>`
+            : `<span class="pill pill-market">${escapeHtml(item.market)}</span>`;
+        return `
       <div class="search-item" data-code="${escapeHtml(item.code)}">
         <div>
           <strong>${escapeHtml(item.name)}</strong>
           <span class="search-item-code">${escapeHtml(item.code)}</span>
         </div>
-        <span class="pill pill-market">${escapeHtml(item.market)}</span>
+        ${badge}
       </div>
-    `
+    `;
+      }
     )
     .join("");
   dropdown.classList.remove("hidden");
@@ -288,9 +364,9 @@ async function triggerDirectSearch() {
     return;
   }
   try {
-    const res = await apiJson(`/api/search?q=${encodeURIComponent(q)}`);
-    if (res.items && res.items.length) {
-      loadStock(res.items[0].code);
+    const items = await searchStocks(q);
+    if (items.length) {
+      loadStock(items[0].code);
     } else {
       showError(`'${q}'에 해당하는 국내 주식을 찾을 수 없습니다.`);
     }
@@ -316,7 +392,18 @@ async function loadStock(code, refresh = false) {
   renderRankings();
 
   try {
-    const res = await apiJson(`/api/stock/${encodeURIComponent(code)}?refresh=${refresh ? 1 : 0}`);
+    let res;
+    if (isSnapshotMode()) {
+      try {
+        res = await apiJson(`./static_data/stocks/${encodeURIComponent(code)}.json`);
+      } catch (_) {
+        throw new Error(
+          `[${code}] 종목은 현재 GitHub Pages 정적 스냅샷에 포함되어 있지 않습니다. 우측 상단 '🌐 서버 연결'에서 무료 Vercel 백엔드 URL을 연결하면 국내 전 종목(2,500+)을 실시간으로 분석할 수 있습니다.`
+        );
+      }
+    } else {
+      res = await apiJson(apiUrl(`/api/stock/${encodeURIComponent(code)}?refresh=${refresh ? 1 : 0}`));
+    }
     const d = res.data;
     const recentFiltered = state.recent.filter((item) => item.code !== d.code);
     state.recent = [{ code: d.code, name: d.name, market: d.market }, ...recentFiltered].slice(0, 12);
@@ -1120,8 +1207,44 @@ async function runCompare() {
   if (!codes) return;
   $("compareResultBox").innerHTML = `<div class="muted">최대 4종목 데이터를 병렬 비교 분석 중...</div>`;
   try {
-    const res = await apiJson(`/api/compare?codes=${encodeURIComponent(codes)}`);
-    const items = res.items || [];
+    let items = [];
+    if (isSnapshotMode()) {
+      const codeList = codes
+        .split(",")
+        .map((c) => c.trim().toUpperCase())
+        .filter(Boolean)
+        .slice(0, 4);
+      const settled = await Promise.allSettled(
+        codeList.map((c) => apiJson(`./static_data/stocks/${encodeURIComponent(c)}.json`))
+      );
+      items = settled
+        .filter((r) => r.status === "fulfilled" && r.value && r.value.data)
+        .map((r) => {
+          const d = r.value.data;
+          const q = d.quote || {};
+          const v = d.valuation || {};
+          const a = d.analysis || {};
+          const s = a.supply_summary || {};
+          return {
+            code: d.code,
+            name: d.name,
+            price_str: q.close_str,
+            change_rate: q.change_rate,
+            total_score: a.total_score,
+            grade: a.grade,
+            per: v.per,
+            pbr: v.pbr,
+            roe: (a.financial_highlights || {}).roe ?? null,
+            upside_pct: a.upside_pct ?? null,
+            major_20d: (s.frgn_20d || 0) + (s.inst_20d || 0),
+            rsi14: ((d.technical || {}).latest || {}).rsi14 ?? null,
+            risk_reward: (a.price_plan || {}).risk_reward_1 ?? null,
+          };
+        });
+    } else {
+      const res = await apiJson(apiUrl(`/api/compare?codes=${encodeURIComponent(codes)}`));
+      items = res.items || [];
+    }
     if (!items.length) {
       $("compareResultBox").innerHTML = `<div class="muted">비교 결과가 없습니다.</div>`;
       return;
@@ -1189,13 +1312,15 @@ function bindEvents() {
     writeLocalJson(LS_KEYS.watchlist, state.watchlist);
     renderHero(d);
     renderSidebarLists();
-    try {
-      await apiJson("/api/watchlist/toggle", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: d.code, name: d.name, market: d.market }),
-      });
-    } catch (_) {}
+    if (!isSnapshotMode()) {
+      try {
+        await apiJson(apiUrl("/api/watchlist/toggle"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code: d.code, name: d.name, market: d.market }),
+        });
+      } catch (_) {}
+    }
   });
 
   $("btnSaveMemo").addEventListener("click", async () => {
@@ -1210,14 +1335,58 @@ function bindEvents() {
     writeLocalJson(LS_KEYS.memos, state.memos);
     state.currentData.user.memo = memo;
     $("memoStatus").textContent = "브라우저 저장소에 메모가 저장되었습니다.";
-    try {
-      await apiJson("/api/memo", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, memo }),
-      });
-    } catch (_) {}
+    if (!isSnapshotMode()) {
+      try {
+        await apiJson(apiUrl("/api/memo"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code, memo }),
+        });
+      } catch (_) {}
+    }
   });
+
+  const openApiModal = () => {
+    updateConnectionUi();
+    $("apiTestMsg").textContent = "";
+    $("apiModal").classList.remove("hidden");
+  };
+  if ($("btnApiModal")) $("btnApiModal").addEventListener("click", openApiModal);
+  if ($("btnPagesApiQuick")) $("btnPagesApiQuick").addEventListener("click", openApiModal);
+
+  if ($("btnSaveApiBase")) {
+    $("btnSaveApiBase").addEventListener("click", async () => {
+      const raw = ($("apiBaseInput").value || "").trim().replace(/\/+$/, "");
+      if (!raw) {
+        $("btnClearApiBase").click();
+        return;
+      }
+      $("apiTestMsg").textContent = "서버 연결 확인 중...";
+      try {
+        const res = await apiJson(`${raw}/api/health`);
+        if (res.status !== "ok") throw new Error("유효한 JUSIC 서버 응답이 아닙니다.");
+        state.apiBase = raw;
+        localStorage.setItem(LS_KEYS.apiBase, raw);
+        updateConnectionUi();
+        $("apiTestMsg").textContent = "연결 성공! 실시간 모드로 전환합니다.";
+        $("apiModal").classList.add("hidden");
+        await Promise.all([loadMarket(true), loadStock(state.currentCode, true)]);
+      } catch (err) {
+        $("apiTestMsg").textContent = `연결 실패: ${err.message}`;
+      }
+    });
+  }
+
+  if ($("btnClearApiBase")) {
+    $("btnClearApiBase").addEventListener("click", async () => {
+      state.apiBase = "";
+      localStorage.removeItem(LS_KEYS.apiBase);
+      updateConnectionUi();
+      $("apiTestMsg").textContent = "기본/스냅샷 모드로 전환했습니다.";
+      $("apiModal").classList.add("hidden");
+      await Promise.all([loadMarket(), loadStock(state.currentCode)]);
+    });
+  }
 
   $("btnAddCompare").addEventListener("click", () => {
     if (!state.currentData) return;
@@ -1326,6 +1495,17 @@ document.addEventListener("DOMContentLoaded", async () => {
   const savedTheme = localStorage.getItem("jusic_theme");
   if (savedTheme) document.body.setAttribute("data-theme", savedTheme);
 
+  const params = new URLSearchParams(window.location.search);
+  const queryApi = params.get("api");
+  if (queryApi) {
+    const cleaned = queryApi.trim().replace(/\/+$/, "");
+    localStorage.setItem(LS_KEYS.apiBase, cleaned);
+    state.apiBase = cleaned;
+  } else {
+    state.apiBase = (localStorage.getItem(LS_KEYS.apiBase) || "").trim().replace(/\/+$/, "");
+  }
+
+  updateConnectionUi();
   bindEvents();
   await Promise.all([loadMarket(), loadUserState()]);
   const initialCode = (state.watchlist[0] && state.watchlist[0].code) || "005930";

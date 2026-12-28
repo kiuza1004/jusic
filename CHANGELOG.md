@@ -2,6 +2,14 @@
 
 이 프로젝트는 [Semantic Versioning](https://semver.org/lang/ko/) 규칙(`MAJOR.MINOR.PATCH`)을 따릅니다.
 
+## [1.2.0] - 2026-12-28
+
+### 추가됨 (Added)
+- **GitHub Pages (`https://kiuza1004.github.io/jusic/`) 직접 실행 지원**
+  - `scripts/build_pages.py` 및 `.github/workflows/pages.yml` 추가: GitHub Actions가 코스피·코스닥 주요 대표주 및 당일 시장 랭킹 TOP 종목(최대 60개) 분석 스냅샷과 1,000여 개 종목 검색 인덱스를 정기 자동 생성하여 GitHub Pages로 배포
+  - `app.py` CORS 헤더(`Access-Control-Allow-Origin: *`) 추가 및 `static/js/app.js` 듀얼 모드(GitHub Pages 정적 스냅샷 모드 ↔ Vercel/PC 실시간 API 연결 모드) 지원
+  - 상단 **`🌐 서버 연결`** 모달 및 `?api=` URL 파라미터 지원
+
 ## [1.1.0] - 2026-12-28
 
 ### 추가됨 (Added)

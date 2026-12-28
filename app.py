@@ -32,6 +32,21 @@ app.config["JSON_AS_ASCII"] = False
 storage = LocalStorage()
 
 
+@app.after_request
+def _add_cors_headers(response):
+    """Allow GitHub Pages or external mobile frontends to query the API cleanly."""
+    response.headers["Access-Control-Allow-Origin"] = "*"
+    response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+    response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+    return response
+
+
+@app.route("/api/<path:_subpath>", methods=["OPTIONS"])
+def api_preflight(_subpath: str):
+    """Respond cleanly to browser CORS preflight checks."""
+    return ("", 204)
+
+
 def _serialize_stock_analysis(code: str, force_refresh: bool = False) -> Dict[str, Any]:
     bundle = fetch_stock_bundle(code, force_refresh=force_refresh)
     ohlcv_df = bundle.get("ohlcv")

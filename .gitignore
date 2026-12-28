@@ -5,6 +5,7 @@ __pycache__/
 *.so
 build/
 dist/
+dist_pages/
 *.exe
 .pytest_cache/
 

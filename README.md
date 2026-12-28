@@ -1,12 +1,14 @@
 # JUSIC PRO (국내 주식 다중 루트 정밀 분석 & 수익 최적화 웹앱)
 
-[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](./VERSION)
+[![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](./VERSION)
+[![GitHub Pages](https://img.shields.io/badge/Live%20Web-GitHub%20Pages-0284c7.svg)](https://kiuza1004.github.io/jusic/)
 [![Release](https://img.shields.io/badge/download-JusicPro.exe-success.svg)](https://github.com/kiuza1004/jusic/releases/latest/download/JusicPro.exe)
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/kiuza1004/jusic)
 [![License](https://img.shields.io/badge/cost-100%25%20Free-brightgreen.svg)](#)
 
-**JUSIC PRO**는 유료 API 키나 외부 유료 구독 없이 **100% 무료 공개 금융 데이터 루트**를 병렬로 통합하여, 국내 주식(코스피·코스닥)에 대한 가장 입체적이고 실전적인 분석과 매매 길잡이를 제공하는 로컬 웹 애플리케이션입니다.
+**JUSIC PRO**는 유료 API 키나 외부 유료 구독 없이 **100% 무료 공개 금융 데이터 루트**를 병렬로 통합하여, 국내 주식(코스피·코스닥)에 대한 가장 입체적이고 실전적인 분석과 매매 길잡이를 제공하는 웹 애플리케이션입니다.
 
+> - **[🌐 웹앱 바로 실행 (GitHub Pages)](https://kiuza1004.github.io/jusic/)** — PC 없이 스마트폰/웹에서 바로 접속!
 > - **[⬇️ Windows 실행 파일 바로 다운로드 (GitHub Releases)](https://github.com/kiuza1004/jusic/releases/latest/download/JusicPro.exe)**
 > - **[📦 전체 릴리즈 목록 보기](https://github.com/kiuza1004/jusic/releases)**
 > - **[📘 사용자 상세 설명서 (USER_MANUAL.md)](./USER_MANUAL.md)**
@@ -53,7 +55,11 @@ build_exe.bat
 ```
 빌드가 완료되면 `dist\JusicPro.exe` 파일이 생성됩니다.
 
-### 4) PC 없이 모바일로 실행하기 (Vercel 무료 Hobby 배포, 비용 0원)
+### 4) GitHub Pages (`https://kiuza1004.github.io/jusic/`)로 PC 없이 바로 실행하기 (비용 0원)
+- **정적 스냅샷 모드(즉시 실행)**: GitHub Actions가 평일 장중/장마감마다 자동으로 국내 대표주·시장 랭킹 종목 스냅샷을 갱신하므로 별도 서버 없이도 바로 분석을 확인할 수 있습니다.
+- **전 종목 실시간 모드**: 상단 **`🌐 서버 연결`** 버튼을 눌러 무료 Vercel 배포 URL을 1회 입력해 두면, `https://kiuza1004.github.io/jusic/` 화면 그대로 국내 2,500+ 전 종목 실시간 분석이 가능합니다.
+
+### 5) 실시간 백엔드용 Vercel 무료 Hobby 배포 (선택, 비용 0원)
 1. [Vercel](https://vercel.com)에 GitHub 계정(`kiuza1004`)으로 로그인합니다. (신용카드 등록 불필요)
 2. **Add New → Project**에서 `kiuza1004/jusic` 저장소를 **Import** 후 **Deploy**를 클릭합니다.
    - `vercel.json`에 의해 서울 리전(`icn1`) Python 서버리스로 자동 빌드됩니다.
